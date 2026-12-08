@@ -156,6 +156,36 @@ export interface RecognizedIngredientCandidate {
   confidence: number
 }
 
+export interface SlotRect {
+  /** 唯一格子 id，例如 "0-0" */
+  id: string
+  row: number
+  col: number
+  /** 相对于整张图的归一化坐标 (0~1) */
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface RecognizedSlotResult {
+  slot: SlotRect
+  /** 识别到的最佳食材 id，null 表示空格或未命中 */
+  id: string | null
+  count: number
+  confidence: number
+  /** 备选食材列表（用于一键改选） */
+  alternatives: RecognizedIngredientCandidate[]
+  /** 来源格子位置（行/列） */
+  slotLabel: string
+  /** 是否忽略该格（空格、非入锅物品或用户手动移除） */
+  ignored: boolean
+  /** 若命中常见不可入锅物品负样本（如种子/花瓣/腐烂物），记录名称以便明确提示 */
+  nonCookableName?: string
+  /** 格子裁切缩略图 DataURL，便于与官方贴图对照 */
+  previewDataUrl?: string
+}
+
 export interface RecognizedIngredientItem {
   /** 唯一列表项 key，方便编辑 */
   key: string

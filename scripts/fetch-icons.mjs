@@ -113,11 +113,14 @@ async function main() {
   const ingredientJobs = extractIconJobs(
     path.join(ROOT, 'src/data/ingredients.ts'),
   )
+  const nonCookableJobs = extractIconJobs(
+    path.join(ROOT, 'src/data/nonCookables.ts'),
+  )
   const recipeJobs = extractIconJobs(path.join(ROOT, 'src/data/recipes.ts'))
-  const allJobs = [...UI_JOBS, ...ingredientJobs, ...recipeJobs]
+  const allJobs = [...UI_JOBS, ...ingredientJobs, ...nonCookableJobs, ...recipeJobs]
 
   console.log(
-    `共发现 ${allJobs.length} 个图标任务（UI: ${UI_JOBS.length}, 食材: ${ingredientJobs.length}, 料理: ${recipeJobs.length}）`,
+    `共发现 ${allJobs.length} 个图标任务（UI: ${UI_JOBS.length}, 食材: ${ingredientJobs.length}, 非入锅排除: ${nonCookableJobs.length}, 料理: ${recipeJobs.length}）`,
   )
 
   const pending = allJobs.filter((job) => {

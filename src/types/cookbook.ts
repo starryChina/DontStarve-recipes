@@ -114,3 +114,63 @@ export interface IngredientReverseMatch {
   /** 仅作为普通填充物（不被禁用）可塞进锅里的其余料理 */
   fillerRecipes: Recipe[]
 }
+
+export type ThemeMode = 'night' | 'day'
+
+/** 冰箱/手头多食材库存：ingredientId -> 数量（>= 1） */
+export type PantryMap = Record<string, number>
+
+/** 多食材库存筛选时的价值侧重目标 */
+export type ValueGoal = 'balanced' | 'heal' | 'hunger' | 'sanity' | 'perish'
+
+export interface PantryCraftableMatch {
+  recipe: Recipe
+  /** 仅使用当前库存拼出的最省成本 4 格方案 */
+  bestCombo: string[]
+  /** 该组合出锅命中概率（1 为 100% 确定出锅） */
+  probability: number
+  /** 按 bestCombo 计算，当前库存最多可做几锅 */
+  maxBatches: number
+  /** 4 格食材稀缺成本分（越低越省） */
+  ingredientCost: number
+  /** 当前价值目标下的综合评分 */
+  valueScore: number
+  /** 是否属于负收益/陷阱类料理（如潮湿黏糊、怪物千层饼等） */
+  isTrap: boolean
+  /** 简短价值标签（如“回血神菜”“超高饱食”“低耗性价比”） */
+  valueLabel: string
+}
+
+export interface PantryNearMiss {
+  recipe: Recipe
+  /** 当前库存还缺少的单个食材 ID */
+  missingIngredientId: string
+  /** 补齐该食材后的完整 4 格方案 */
+  combo: string[]
+  /** 价值评分 */
+  valueScore: number
+}
+
+export interface RecognizedIngredientCandidate {
+  id: string
+  confidence: number
+}
+
+export interface RecognizedIngredientItem {
+  /** 唯一列表项 key，方便编辑 */
+  key: string
+  id: string
+  count: number
+  confidence: number
+  /** 本地识别提供的备选候选，方便一键纠错 */
+  alternatives?: RecognizedIngredientCandidate[]
+  /** 来源格子位置（行/列） */
+  slotLabel?: string
+}
+
+export interface VisionApiConfig {
+  enabled: boolean
+  baseUrl: string
+  apiKey: string
+  model: string
+}

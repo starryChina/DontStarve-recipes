@@ -8,37 +8,50 @@ interface GameIconProps {
   className?: string
   slot?: boolean
   slotClassName?: string
+  priority?: boolean
+  decorative?: boolean
 }
 
-/** 游戏贴图图标组件：自带本地资源路径拼接与缺图兜底占位 */
+/** 游戏贴图图标组件：内置本地资源路径拼接、固定宽高防布局偏移与缺图兜底 */
 export function GameIcon({
   src,
   alt,
-  size = 48,
+  size = 44,
   className = '',
   slot = false,
   slotClassName = '',
+  priority = false,
+  decorative = false,
 }: GameIconProps) {
   const [failed, setFailed] = useState(false)
 
   const imgEl = failed ? (
     <span
-      className="inline-flex items-center justify-center rounded font-display font-bold text-[#4a3520] bg-[#dfd0b1] select-none"
-      style={{ width: size, height: size, fontSize: Math.max(12, size * 0.38) }}
-      title={alt}
+      aria-hidden={decorative || undefined}
+      className="inline-flex items-center justify-center rounded font-display font-bold select-none"
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.max(12, Math.round(size * 0.38)),
+        color: 'var(--ink-on-well)',
+        backgroundColor: 'var(--bg-well)',
+      }}
+      title={decorative ? undefined : alt}
     >
       {alt.slice(0, 1)}
     </span>
   ) : (
     <img
       src={assetUrl(src)}
-      alt={alt}
+      alt={decorative ? '' : alt}
+      aria-hidden={decorative || undefined}
       width={size}
       height={size}
-      loading="lazy"
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       onError={() => setFailed(true)}
-      className={`object-contain select-none drop-shadow-[0_2px_2px_rgba(0,0,0,0.35)] ${className}`}
+      className={`object-contain select-none ${className}`}
       style={{ width: size, height: size }}
     />
   )
@@ -47,8 +60,8 @@ export function GameIcon({
 
   return (
     <span
-      className={`dst-slot inline-flex items-center justify-center rounded-lg shrink-0 ${slotClassName}`}
-      style={{ width: size + 12, height: size + 12 }}
+      className={`dst-well inline-flex items-center justify-center rounded-[6px] shrink-0 ${slotClassName}`}
+      style={{ width: size + 10, height: size + 10 }}
     >
       {imgEl}
     </span>

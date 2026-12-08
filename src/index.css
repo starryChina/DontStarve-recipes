@@ -1,100 +1,241 @@
 @import "tailwindcss";
 
-:root {
-  --bg-charcoal: #181310;
-  --bg-wood: #231c17;
-  --bg-card: #2b221b;
-  --bg-parchment: #f1e3c6;
-  --bg-parchment-deep: #e2cfa8;
-  --ink-dark: #251a13;
-  --ink-muted: #5a4635;
-  --accent-ember: #d9622b;
-  --accent-gold: #d9a036;
-  --accent-health: #cc443b;
-  --accent-sanity: #5485b5;
-  --accent-warly: #9a5eb0;
-  --accent-fresh: #629648;
-  --border-wood: #4c3b2c;
+:root,
+html[data-theme="night"] {
+  color-scheme: dark;
+  /* 暗夜篝火 · 锻铁与亚麻槽 */
+  --bg-canvas: #151412;
+  --bg-surface: #201e1b;
+  --bg-surface-2: #2a2723;
+  --bg-surface-hover: #322e29;
+  --bg-inset: #191715;
+  --bg-well: #ece3d0;
+  --bg-well-hover: #f6efe0;
+
+  --ink-primary: #f3ebd9;
+  --ink-secondary: #b4a794;
+  --ink-muted: #8b7f6e;
+  --ink-on-well: #221a13;
+
+  --border-subtle: #35302a;
+  --border-strong: #51483d;
+  --border-well: #6e5b46;
+
+  /* 营火暖色（烹饪锅/主操作）与 冰箱冷青（库存/冰盒）冷暖对撞 */
+  --accent-ember: #dc7b2b;
+  --accent-ember-hover: #eb8a39;
+  --accent-ember-soft: rgba(220, 123, 43, 0.16);
+  --accent-ember-text: #ffd6ad;
+
+  --accent-teal: #4e968d;
+  --accent-teal-soft: rgba(78, 150, 141, 0.16);
+  --accent-teal-border: rgba(78, 150, 141, 0.48);
+  --accent-teal-text: #a9e4dc;
+
+  --accent-crimson: #d4574e;
+  --accent-crimson-soft: rgba(212, 87, 78, 0.16);
+  --accent-crimson-text: #ffb7b1;
+
+  --accent-moss: #6fa154;
+  --accent-moss-soft: rgba(111, 161, 84, 0.16);
+  --accent-moss-text: #bce5a4;
+
+  --accent-gold: #e0ad42;
+  --accent-warly: #a56ebc;
+  --accent-warly-soft: rgba(165, 110, 188, 0.18);
+  --accent-warly-text: #e6c5f5;
+
+  --shadow-plate: 0 2px 0 rgba(0, 0, 0, 0.55);
+  --shadow-floating: 0 12px 32px rgba(0, 0, 0, 0.62);
+  --grain-opacity: 0.032;
+}
+
+html[data-theme="day"] {
+  color-scheme: light;
+  /* 白昼羊皮手账 · 粗棉纸与炭黑墨线 */
+  --bg-canvas: #f2eae0;
+  --bg-surface: #faf5ec;
+  --bg-surface-2: #ede4d4;
+  --bg-surface-hover: #e5d8c3;
+  --bg-inset: #e8decb;
+  --bg-well: #efe6d5;
+  --bg-well-hover: #faf3e4;
+
+  --ink-primary: #1f1914;
+  --ink-secondary: #5c4f40;
+  --ink-muted: #7a6b58;
+  --ink-on-well: #1f1914;
+
+  --border-subtle: #d5c7b0;
+  --border-strong: #9c8669;
+  --border-well: #876f53;
+
+  --accent-ember: #b8421d;
+  --accent-ember-hover: #9f3615;
+  --accent-ember-soft: rgba(184, 66, 29, 0.12);
+  --accent-ember-text: #8c2d0f;
+
+  --accent-teal: #286e67;
+  --accent-teal-soft: rgba(40, 110, 103, 0.11);
+  --accent-teal-border: rgba(40, 110, 103, 0.42);
+  --accent-teal-text: #1c554f;
+
+  --accent-crimson: #ac342e;
+  --accent-crimson-soft: rgba(172, 52, 46, 0.11);
+  --accent-crimson-text: #89211c;
+
+  --accent-moss: #3c6e39;
+  --accent-moss-soft: rgba(60, 110, 57, 0.12);
+  --accent-moss-text: #285226;
+
+  --accent-gold: #a67010;
+  --accent-warly: #7a4291;
+  --accent-warly-soft: rgba(122, 66, 145, 0.12);
+  --accent-warly-text: #5f2d74;
+
+  --shadow-plate: 2px 2px 0 rgba(48, 35, 22, 0.16);
+  --shadow-floating: 0 14px 36px rgba(36, 25, 14, 0.22);
+  --grain-opacity: 0.045;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 
 body {
   font-family:
-    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
-    system-ui, -apple-system, sans-serif;
-  background-color: var(--bg-charcoal);
-  background-image:
-    radial-gradient(circle at 20% 0%, rgba(217, 98, 43, 0.12), transparent 45%),
-    radial-gradient(circle at 80% 10%, rgba(217, 160, 54, 0.08), transparent 40%),
-    repeating-linear-gradient(
-      135deg,
-      rgba(255, 236, 200, 0.015) 0px,
-      rgba(255, 236, 200, 0.015) 2px,
-      transparent 2px,
-      transparent 10px
-    );
+    "IBM Plex Sans", "ChironHeiHK", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 14px;
+  line-height: 1.5;
   min-height: 100vh;
+  -webkit-tap-highlight-color: rgba(220, 123, 43, 0.2);
+}
+
+/* 纸纹 / 铸铁微颗粒层：仅 3% 透明度的真实质感，不干扰文字阅读 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .font-display {
   font-family:
-    "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman",
-    serif;
-}
-
-/* 饥荒手绘纸片/木框阴影与纸纹质感 */
-.dst-panel {
-  background: linear-gradient(180deg, #2d241c 0%, #241c16 100%);
-  border: 2px solid #4d3c2d;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 235, 198, 0.08),
-    0 6px 20px rgba(0, 0, 0, 0.45);
-}
-
-.dst-parchment {
-  background:
-    radial-gradient(circle at 15% 15%, rgba(255, 250, 236, 0.65), transparent 55%),
-    linear-gradient(180deg, #f3e6ca 0%, #e7d4af 100%);
-  color: var(--ink-dark);
-  border: 2px solid #6b5239;
-  box-shadow:
-    inset 0 0 0 2px rgba(107, 82, 57, 0.16),
-    0 8px 24px rgba(0, 0, 0, 0.48);
-}
-
-/* 物品栏槽位：偏暖浅底让带黑色粗描边的游戏贴图最清晰 */
-.dst-slot {
-  background: radial-gradient(circle at 35% 30%, #efe1c4 0%, #d5be95 100%);
-  border: 2px solid #5c4632;
-  box-shadow:
-    inset 0 2px 5px rgba(45, 30, 18, 0.25),
-    0 1px 0 rgba(255, 240, 208, 0.14);
-}
-
-.dst-slot-dark {
-  background: radial-gradient(circle at 35% 30%, #3d3126 0%, #261e17 100%);
-  border: 2px solid #5c4632;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+    "Fraunces", "ChironHeiHK", "Songti SC", "STSong", Georgia, serif;
+  text-wrap: balance;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* 自定义暗色滚动条 */
+/* 核心饥荒手绘/铸铁版块：明确硬朗描边 + 克制硬影 */
+.dst-plate {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: var(--shadow-plate);
+}
+
+.dst-plate-icebox {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--accent-teal-border);
+  box-shadow: var(--shadow-plate);
+}
+
+.dst-plate-pot {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-plate);
+}
+
+/* 物品槽位：浅亚麻纸底，保证 150 张带黑色粗描边的饥荒贴图在昼/夜双主题下都清晰锐利 */
+.dst-well {
+  background-color: var(--bg-well);
+  border: 1.5px solid var(--border-well);
+  box-shadow: inset 0 1px 3px rgba(34, 24, 15, 0.22);
+}
+
+.dst-well-empty {
+  background-color: var(--bg-inset);
+  border: 1.5px dashed var(--border-strong);
+}
+
+/* 交互触觉与无障碍焦点规范 */
+button,
+[role="button"],
+select,
+input {
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-ember);
+  outline-offset: 2px;
+}
+
+/* 原生 select 暗色/亮色系统菜单修正 */
+select option {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+}
+
+/* 抽屉与弹窗内防滚动穿透 */
+.dst-scroll-contain {
+  overscroll-behavior: contain;
+}
+
+/* 列表性能优化 */
+.dst-card-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: 220px;
+}
+
+/* 主题切换瞬间禁用过渡，避免按钮出现短暂灰白拖影 */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* 尊重系统减弱动效偏好 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 主题适配滚动条 */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #1a1410;
+  background: var(--bg-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #4e3d2e;
+  background: var(--border-strong);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #6b533e;
+  background: var(--ink-muted);
 }

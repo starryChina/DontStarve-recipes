@@ -2,6 +2,7 @@
   "name": "dst-cookbook",
   "private": true,
   "version": "1.0.0",
+  "license": "AGPL-3.0-only",
   "description": "饥荒联机版（DST）图文食谱、单食材反查与 4 格烹饪锅模拟器",
   "type": "module",
   "scripts": {

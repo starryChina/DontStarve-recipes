@@ -37,6 +37,7 @@ npm run fetch-icons
    ```
 2. 在 GitHub 仓库的 **Settings → Pages → Build and deployment** 中将 Source 选择为 **GitHub Actions**，之后每次推送 `main` 都会自动运行测试、构建并部署上线。
 
-## 版权说明
+## 开源协议与版权说明
 
-游戏内料理与食材图标素材版权归 Klei Entertainment 所有，仅用于玩家非商业学习与查询参考。
+- **源代码与原创数据**：本项目源代码采用强传染性开源协议 [**GNU Affero General Public License v3.0 (AGPL-3.0-only)**](./LICENSE)。任何人在分发、二次修改，或将修改后的版本部署为公开网络服务供他人访问时，均须保留原始版权声明并以相同 AGPL-3.0 协议公开完整源代码。
+- **游戏素材声明**：`public/icons/` 下的游戏内料理、食材与界面图标素材版权归 **Klei Entertainment** 所有，不适用本项目 AGPL-3.0 协议，仅用于玩家非商业学习与查询参考。

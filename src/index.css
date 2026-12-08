@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  --bg-charcoal: #181310;
+  --bg-wood: #231c17;
+  --bg-card: #2b221b;
+  --bg-parchment: #f1e3c6;
+  --bg-parchment-deep: #e2cfa8;
+  --ink-dark: #251a13;
+  --ink-muted: #5a4635;
+  --accent-ember: #d9622b;
+  --accent-gold: #d9a036;
+  --accent-health: #cc443b;
+  --accent-sanity: #5485b5;
+  --accent-warly: #9a5eb0;
+  --accent-fresh: #629648;
+  --border-wood: #4c3b2c;
+}
+
+body {
+  font-family:
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-charcoal);
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(217, 98, 43, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 10%, rgba(217, 160, 54, 0.08), transparent 40%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 236, 200, 0.015) 0px,
+      rgba(255, 236, 200, 0.015) 2px,
+      transparent 2px,
+      transparent 10px
+    );
+  min-height: 100vh;
+}
+
+.font-display {
+  font-family:
+    "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", Georgia, "Times New Roman",
+    serif;
+}
+
+/* 饥荒手绘纸片/木框阴影与纸纹质感 */
+.dst-panel {
+  background: linear-gradient(180deg, #2d241c 0%, #241c16 100%);
+  border: 2px solid #4d3c2d;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 235, 198, 0.08),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.dst-parchment {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255, 250, 236, 0.65), transparent 55%),
+    linear-gradient(180deg, #f3e6ca 0%, #e7d4af 100%);
+  color: var(--ink-dark);
+  border: 2px solid #6b5239;
+  box-shadow:
+    inset 0 0 0 2px rgba(107, 82, 57, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.48);
+}
+
+/* 物品栏槽位：偏暖浅底让带黑色粗描边的游戏贴图最清晰 */
+.dst-slot {
+  background: radial-gradient(circle at 35% 30%, #efe1c4 0%, #d5be95 100%);
+  border: 2px solid #5c4632;
+  box-shadow:
+    inset 0 2px 5px rgba(45, 30, 18, 0.25),
+    0 1px 0 rgba(255, 240, 208, 0.14);
+}
+
+.dst-slot-dark {
+  background: radial-gradient(circle at 35% 30%, #3d3126 0%, #261e17 100%);
+  border: 2px solid #5c4632;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 自定义暗色滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1a1410;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #4e3d2e;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #6b533e;
+}

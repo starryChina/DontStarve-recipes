@@ -117,6 +117,8 @@ export interface IconTemplate {
   fgMask: Uint8Array
   /** 不透明前景像素索引 */
   maskIndices: Uint16Array
+  /** 半透明素材需按截图底色合成后再比较 */
+  alpha?: Uint8Array
   /** 原始 RGB（用于按有效非数字掩码动态计算零均值 NCC） */
   rgb: Uint8Array
   /** 在中性灰底上计算的单位化 Sobel 梯度 (gx, gy 交替存储) */
@@ -245,6 +247,7 @@ export function buildTemplateFeatureFromRgba(
   const rgb = new Uint8Array(total * 3)
   const lumaGrid = new Float32Array(total)
   const indices: number[] = []
+  let translucent = 0
 
   for (let p = 0; p < total; p++) {
     const off = p * 4
@@ -258,6 +261,7 @@ export function buildTemplateFeatureFromRgba(
     if (a > 0.25) {
       fgMask[p] = 1
       indices.push(p)
+      if (a < 0.9) translucent++
     }
     // 透明背景合成为中性灰亮度，让黑色手绘描边产生与实机格一致的明暗边缘梯度
     const l = pixelLuma(r, g, b)
@@ -270,6 +274,9 @@ export function buildTemplateFeatureFromRgba(
     id,
     fgMask,
     maskIndices: new Uint16Array(indices),
+    alpha: translucent > indices.length * 0.3
+      ? Uint8Array.from(fgMask, (_, p) => data[p * 4 + 3])
+      : undefined,
     rgb,
     edgeVec: computeSobelEdgeVec(lumaGrid, size),
     colorHist: buildColorHistFromMask(rgb, 3, fgMask),
@@ -691,83 +698,84 @@ export function computeSlotRects(
 // 堆叠数字识别（同时支持右下角与顶部居中，并返回数字遮罩框供图标匹配屏蔽）
 // ============================================================================
 
+function sampleDigit(
+  comp: Pick<DigitComponent, 'x0' | 'x1' | 'y0' | 'y1'>,
+  bw: number,
+  bh: number,
+  readIntensity: (x: number, y: number) => number,
+): Float32Array {
+  const sample = new Float32Array(DIGIT_W * DIGIT_H)
+  let mean = 0
+  for (let gy = 0; gy < DIGIT_H; gy++) {
+    const sy = comp.y0 + ((gy + 0.5) / DIGIT_H) * bh - 0.5
+    const y0 = Math.max(comp.y0, Math.min(comp.y1, Math.floor(sy)))
+    const y1 = Math.max(comp.y0, Math.min(comp.y1, y0 + 1))
+    const fy = Math.max(0, Math.min(1, sy - y0))
+
+    for (let gx = 0; gx < DIGIT_W; gx++) {
+      const sx = comp.x0 + ((gx + 0.5) / DIGIT_W) * bw - 0.5
+      const x0 = Math.max(comp.x0, Math.min(comp.x1, Math.floor(sx)))
+      const x1 = Math.max(comp.x0, Math.min(comp.x1, x0 + 1))
+      const fx = Math.max(0, Math.min(1, sx - x0))
+
+      const val =
+        readIntensity(x0, y0) * (1 - fx) * (1 - fy) +
+        readIntensity(x1, y0) * fx * (1 - fy) +
+        readIntensity(x0, y1) * (1 - fx) * fy +
+        readIntensity(x1, y1) * fx * fy
+
+      sample[gy * DIGIT_W + gx] = val
+      mean += val
+    }
+  }
+  mean /= sample.length
+  let sq = 0
+  for (let i = 0; i < sample.length; i++) {
+    sample[i] -= mean
+    sq += sample[i] * sample[i]
+  }
+  const denom = Math.sqrt(sq) || 1
+  for (let i = 0; i < sample.length; i++) sample[i] /= denom
+  return sample
+}
+
 function ensureDigitTemplates(): DigitTemplate[] {
   if (digitTemplateCache) return digitTemplateCache
-
   const canvas = document.createElement('canvas')
-  canvas.width = 48
-  canvas.height = 48
+  canvas.width = canvas.height = 48
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return []
 
-  const fonts = [
-    '900 30px Arial, Helvetica, sans-serif',
-    'bold 30px "Trebuchet MS", Verdana, sans-serif',
-  ]
+  // 小字号栅格化会改变笔画和字腔，保留各字体独立模板，和截图使用相同的采样方式。
   const templates: DigitTemplate[] = []
-
-  for (let d = 0; d <= 9; d++) {
-    const accum = new Float32Array(DIGIT_W * DIGIT_H)
-    let aspectSum = 0
-
-    for (const font of fonts) {
-      ctx.clearRect(0, 0, 48, 48)
-      ctx.fillStyle = '#ffffff'
-      ctx.font = font
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(String(d), 24, 25)
-      const { data } = ctx.getImageData(0, 0, 48, 48)
-
-      let x0 = 48
-      let y0 = 48
-      let x1 = -1
-      let y1 = -1
-      for (let y = 0; y < 48; y++) {
-        for (let x = 0; x < 48; x++) {
-          if (data[(y * 48 + x) * 4 + 3] > 90) {
-            if (x < x0) x0 = x
-            if (x > x1) x1 = x
-            if (y < y0) y0 = y
-            if (y > y1) y1 = y
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const family of ['Arial', 'Verdana', '"Trebuchet MS"', 'Georgia', '"Times New Roman"']) {
+    for (const size of [12, 14, 16, 20, 24, 30]) {
+      ctx.font = `bold ${size}px ${family}`
+      for (let digit = 0; digit <= 9; digit++) {
+        ctx.clearRect(0, 0, 48, 48)
+        ctx.fillText(String(digit), 24, 24)
+        const { data } = ctx.getImageData(0, 0, 48, 48)
+        const alpha = (x: number, y: number) => data[(y * 48 + x) * 4 + 3]
+        let x0 = 48, y0 = 48, x1 = -1, y1 = -1
+        for (let y = 0; y < 48; y++) {
+          for (let x = 0; x < 48; x++) {
+            if (alpha(x, y) < 160) continue
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x)
+            y1 = Math.max(y1, y)
           }
         }
-      }
-      if (x1 <= x0 || y1 <= y0) continue
-      const bw = x1 - x0 + 1
-      const bh = y1 - y0 + 1
-      aspectSum += bw / bh
-
-      for (let gy = 0; gy < DIGIT_H; gy++) {
-        for (let gx = 0; gx < DIGIT_W; gx++) {
-          const sx = x0 + ((gx + 0.5) / DIGIT_W) * bw - 0.5
-          const sy = y0 + ((gy + 0.5) / DIGIT_H) * bh - 0.5
-          const ix = Math.max(0, Math.min(47, Math.round(sx)))
-          const iy = Math.max(0, Math.min(47, Math.round(sy)))
-          accum[gy * DIGIT_W + gx] += data[(iy * 48 + ix) * 4 + 3] / 255
-        }
+        if (x1 <= x0 || y1 <= y0) continue
+        const w = x1 - x0 + 1
+        const h = y1 - y0 + 1
+        const vec = sampleDigit({ x0, y0, x1, y1 }, w, h, (x, y) => clamp01((alpha(x, y) - 110) / 125))
+        templates.push({ digit, vec, aspect: w / h })
       }
     }
-
-    // 零均值归一化，提升跨字体匹配鲁棒性
-    let mean = 0
-    for (let i = 0; i < accum.length; i++) mean += accum[i]
-    mean /= accum.length
-    let sq = 0
-    for (let i = 0; i < accum.length; i++) {
-      accum[i] -= mean
-      sq += accum[i] * accum[i]
-    }
-    const denom = Math.sqrt(sq) || 1
-    for (let i = 0; i < accum.length; i++) accum[i] /= denom
-
-    templates.push({
-      digit: d,
-      vec: accum,
-      aspect: aspectSum / fonts.length,
-    })
   }
-
   digitTemplateCache = templates
   return templates
 }
@@ -817,7 +825,7 @@ function scanRegionForDigits(
       const minC = Math.min(r, g, b)
       const l = pixelLuma(r, g, b)
       // 饥荒堆叠数字为高亮度纯白字 + 深黑外描边
-      if (r > 192 && g > 192 && b > 192 && maxC - minC < 40) {
+      if (minC >= 165 && maxC - minC < 40) {
         white[y * rw + x] = 1
         whiteCount++
       }
@@ -913,10 +921,10 @@ function scanRegionForDigits(
         }
       }
     }
-    if (borderSamples > 0 && darkBorderHits / borderSamples < 0.3) continue
+    if (borderSamples > 0 && darkBorderHits / borderSamples < 0.48) continue
 
-    // 若两位紧贴数字粘连（宽高比 > 1.05），按列投影波谷一分为二
-    if (cw / ch > 1.05 && cw >= 10) {
+    // 若两位紧贴数字粘连（宽高比 > 1.2），按列投影波谷一分为二
+    if (cw / ch > 1.2 && cw >= 10) {
       const splitMin = Math.floor(cx0 + cw * 0.32)
       const splitMax = Math.ceil(cx0 + cw * 0.68)
       let bestSplit = Math.floor((cx0 + cx1) / 2)
@@ -991,10 +999,24 @@ function scanRegionForDigits(
       }
     }
   } else {
-    selected = rawComps.slice(0, 3)
+    // 顶部同一串数字可能有下伸笔画，按重叠高度组行，排除下方的食材高光。
+    const anchor = rawComps.reduce((a, b) => a.y0 < b.y0 ? a : b)
+    const height = anchor.y1 - anchor.y0 + 1
+    if (anchor.y0 > rh * 0.48) return null
+    selected = rawComps.filter((c) => {
+      const overlap = Math.min(c.y1, anchor.y1) - Math.max(c.y0, anchor.y0) + 1
+      return overlap >= height * 0.55 && c.y1 - c.y0 + 1 <= height * 1.65
+    })
   }
 
   if (selected.length === 0 || selected.length > 3) return null
+
+  // 限制整串位置，防止食材自身的白色高光被当成数量。
+  const first = selected[0]
+  const last = selected[selected.length - 1]
+  if (alignRight) {
+    if (last.x1 < rw * 0.75 || last.y1 < rh * 0.55) return null
+  } else if (Math.abs((first.x0 + last.x1 + 1) / 2 - rw / 2) > rw * 0.15) return null
 
   let digits = ''
   let scoreSum = 0
@@ -1005,50 +1027,18 @@ function scanRegionForDigits(
     const bh = comp.y1 - comp.y0 + 1
     const compAspect = bw / Math.max(1, bh)
 
-    const sample = new Float32Array(DIGIT_W * DIGIT_H)
-    let mean = 0
-    for (let gy = 0; gy < DIGIT_H; gy++) {
-      const sy = comp.y0 + ((gy + 0.5) / DIGIT_H) * bh - 0.5
-      const y0 = Math.max(comp.y0, Math.min(comp.y1, Math.floor(sy)))
-      const y1 = Math.max(comp.y0, Math.min(comp.y1, y0 + 1))
-      const fy = Math.max(0, Math.min(1, sy - y0))
-
-      for (let gx = 0; gx < DIGIT_W; gx++) {
-        const sx = comp.x0 + ((gx + 0.5) / DIGIT_W) * bw - 0.5
-        const x0 = Math.max(comp.x0, Math.min(comp.x1, Math.floor(sx)))
-        const x1 = Math.max(comp.x0, Math.min(comp.x1, x0 + 1))
-        const fx = Math.max(0, Math.min(1, sx - x0))
-
-        const readIntensity = (px: number, py: number): number => {
-          const idx = ((ry0 + py) * imgW + (rx0 + px)) * 4
-          const r = srcData[idx]
-          const g = srcData[idx + 1]
-          const b = srcData[idx + 2]
-          const spread = Math.max(r, g, b) - Math.min(r, g, b)
-          if (spread > 55) return 0
-          const l = pixelLuma(r, g, b)
-          return Math.max(0, Math.min(1, (l - 0.52) / 0.42))
-        }
-
-        const val =
-          readIntensity(x0, y0) * (1 - fx) * (1 - fy) +
-          readIntensity(x1, y0) * fx * (1 - fy) +
-          readIntensity(x0, y1) * (1 - fx) * fy +
-          readIntensity(x1, y1) * fx * fy
-
-        sample[gy * DIGIT_W + gx] = val
-        mean += val
-      }
+    const readIntensity = (px: number, py: number): number => {
+      const idx = ((ry0 + py) * imgW + (rx0 + px)) * 4
+      const r = srcData[idx]
+      const g = srcData[idx + 1]
+      const b = srcData[idx + 2]
+      const spread = Math.max(r, g, b) - Math.min(r, g, b)
+      if (spread > 55) return 0
+      const l = pixelLuma(r, g, b)
+      return Math.max(0, Math.min(1, (l - 0.52) / 0.42))
     }
-    mean /= sample.length
-    let sq = 0
-    for (let i = 0; i < sample.length; i++) {
-      sample[i] -= mean
-      sq += sample[i] * sample[i]
-    }
-    const denom = Math.sqrt(sq) || 1
-    for (let i = 0; i < sample.length; i++) sample[i] /= denom
 
+    const sample = sampleDigit(comp, bw, bh, readIntensity)
     let bestDigit = -1
     let bestScore = -Infinity
     for (const tpl of digitTemplates) {
@@ -1063,12 +1053,12 @@ function scanRegionForDigits(
       }
     }
 
-    if (bestDigit === -1 || bestScore < 0.36) return null
+    if (bestDigit === -1 || bestScore < 0.49) return null
     digits += String(bestDigit)
     scoreSum += bestScore
 
-    // 把数字框及其黑色外描边扩充 3px，转为相对格子的归一化坐标供图标比对屏蔽
-    const padPx = Math.max(3, Math.round(slotW * 0.045))
+    // 把数字框及其黑色外描边向外扩充，转为相对格子的归一化坐标供图标比对屏蔽
+    const padPx = Math.max(2, Math.round(slotW * 0.035))
     boxes.push({
       x0: clamp01((rx0 + comp.x0 - padPx - slotX) / slotW),
       y0: clamp01((ry0 + comp.y0 - padPx - slotY) / slotH),
@@ -1078,7 +1068,7 @@ function scanRegionForDigits(
   }
 
   const parsed = Number.parseInt(digits, 10)
-  if (!Number.isFinite(parsed) || parsed < 1 || parsed > 999) return null
+  if (digits.startsWith('0') || !Number.isFinite(parsed) || parsed < 1 || parsed > 999) return null
 
   return {
     count: parsed,
@@ -1110,8 +1100,8 @@ function estimateSlotStackAndBoxes(
     slotY,
     slotW,
     slotH,
-    0.34,
-    0.55,
+    0.08,
+    0.5,
     1.03,
     1.03,
     true,
@@ -1125,10 +1115,10 @@ function estimateSlotStackAndBoxes(
     slotY,
     slotW,
     slotH,
-    0.14,
+    0.03,
     -0.02,
-    0.86,
-    0.38,
+    0.97,
+    0.46,
     false,
     digitTemplates,
   )
@@ -1269,20 +1259,14 @@ export function segmentSlotForeground(
       }
     }
 
-    // 优先四个角落 + 四条边（跳过右下角数字区）
+    // 只从最外圈起步，内圈可能已切到浅色图标内部，误作种子会淹没整块前景。
     for (let x = 0; x < size; x++) {
       enqueueSeed(x, 0)
-      enqueueSeed(x, 1)
       enqueueSeed(x, size - 1)
-      if (x < size * 0.55) enqueueSeed(x, size - 2)
     }
     for (let y = 0; y < size; y++) {
       enqueueSeed(0, y)
-      enqueueSeed(1, y)
-      if (y < size * 0.62) {
-        enqueueSeed(size - 1, y)
-        enqueueSeed(size - 2, y)
-      }
+      enqueueSeed(size - 1, y)
     }
 
     // 同时记录下方常见主底色（绿色/黄色/红色新鲜度），允许跨越顶部的米色→绿色水平分界线
@@ -1314,6 +1298,7 @@ export function segmentSlotForeground(
     const stepSq = stepThresh * stepThresh
     const seedSq = seedThresh * seedThresh
     const mainBgSq = 36 * 36
+
 
     while (head < tail) {
       const cur = queue[head++]
@@ -1618,8 +1603,8 @@ export function matchSlotPixels(
   for (const box of digitBoxes) {
     const x0 = Math.max(0, Math.floor(box.x0 * slotSize))
     const y0 = Math.max(0, Math.floor(box.y0 * slotSize))
-    const x1 = Math.min(slotSize - 1, Math.ceil(box.x1 * slotSize))
-    const y1 = Math.min(slotSize - 1, Math.ceil(box.y1 * slotSize))
+    const x1 = Math.min(slotSize - 1, Math.ceil(box.x1 * slotSize) - 1)
+    const y1 = Math.min(slotSize - 1, Math.ceil(box.y1 * slotSize) - 1)
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         digitMask[y * slotSize + x] = 1
@@ -1641,14 +1626,45 @@ export function matchSlotPixels(
   const baseScale = isTransparentSprite ? 1.0 : 0.9
   const baseView = buildCellView(slotData, slotSize, fgMask, digitMask, baseScale, 0, 0)
 
-  const coarse: Array<{ tpl: IconTemplate; detail: ScoreBreakdown }> = templates.map((tpl) => ({
-    tpl,
-    detail: scoreViewAgainstTemplate(baseView, tpl),
-  }))
+  // 噩梦燃料等半透明图标的明暗主要来自 alpha，直接比较原始 RGB 会丢失纹理。
+  // 逐行取背景均值，保留新鲜度分界，数字和前景不参与估色。
+  const background = new Uint8Array(TEMPLATE_SIZE * 3)
+  if (!isTransparentSprite && templates.some((tpl) => tpl.alpha)) {
+    for (let y = 0; y < TEMPLATE_SIZE; y++) {
+      let r = 0, g = 0, b = 0, count = 0
+      const row = Math.floor(((y + 0.5) / TEMPLATE_SIZE) * slotSize)
+      for (let p = row * slotSize; p < (row + 1) * slotSize; p++) {
+        if (fgMask[p] || digitMask[p]) continue
+        r += slotData[p * 4]
+        g += slotData[p * 4 + 1]
+        b += slotData[p * 4 + 2]
+        count++
+      }
+      background.set(count ? [r / count, g / count, b / count] : [122, 122, 122], y * 3)
+    }
+  }
+
+  const coarse: Array<{ tpl: IconTemplate; detail: ScoreBreakdown }> = templates.map((tpl) => {
+    if (tpl.alpha && !isTransparentSprite) {
+      const rgb = tpl.rgb.slice()
+      for (const p of tpl.maskIndices) {
+        const a = tpl.alpha[p] / 255
+        const row = Math.floor(p / TEMPLATE_SIZE) * 3
+        for (let c = 0; c < 3; c++) {
+          rgb[p * 3 + c] = rgb[p * 3 + c] * a + background[row + c] * (1 - a)
+        }
+      }
+      tpl = { ...tpl, rgb, colorHist: buildColorHistFromMask(rgb, 3, tpl.fgMask) }
+    }
+    return { tpl, detail: scoreViewAgainstTemplate(baseView, tpl) }
+  })
   coarse.sort((a, b) => b.detail.score - a.detail.score)
 
   // 精调视图：对 Top-20 候选测试多尺度与小偏移，吸收手工切格或不同 UI 缩放误差
   const topCandidates = coarse.slice(0, 20)
+  // 偏移时窄长图标与居中模板几乎不重叠，按不依赖位置的色彩特征补选。
+  const byColor = coarse.slice(20).sort((a, b) => b.detail.histSim - a.detail.histSim)
+  topCandidates.push(...byColor.slice(0, 10))
   const refinedViews: ResampledCellView[] = isTransparentSprite
     ? [
         baseView,
@@ -1668,6 +1684,17 @@ export function matchSlotPixels(
         buildCellView(slotData, slotSize, fgMask, digitMask, 0.84, 0, -0.03),
       ]
 
+  // 缩放与裁切偏差常同时出现，补齐对角方向的取样。
+  if (!isTransparentSprite) {
+    for (const scale of [0.78, 0.89, 0.99]) {
+      for (const dx of [-0.04, 0.04]) {
+        for (const dy of [-0.04, 0.04]) {
+          refinedViews.push(buildCellView(slotData, slotSize, fgMask, digitMask, scale, dx, dy))
+        }
+      }
+    }
+  }
+
   const refinedAll = topCandidates.map(({ tpl, detail }) => {
     let bestDetail = detail
     for (let i = 1; i < refinedViews.length; i++) {
@@ -1681,7 +1708,7 @@ export function matchSlotPixels(
     }
   })
 
-  refinedAll.sort((a, b) => b.confidence - a.confidence)
+  refinedAll.sort((a, b) => b.detail.score - a.detail.score)
 
   const cookableRanked = refinedAll.filter((item) => !item.tpl.nonCookableName)
   const cookableOnly: RecognizedIngredientCandidate[] = cookableRanked.map((item) => ({

@@ -149,6 +149,7 @@ function renderDstSlot(
   slotSize: number,
   freshness: number,
   iconScale = 0.86,
+  shift = 0,
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(slotSize * slotSize * 4)
   const freshCutY = Math.round(slotSize * (1 - freshness))
@@ -175,8 +176,8 @@ function renderDstSlot(
 
   const drawSize = Math.round(slotSize * iconScale)
   const scaled = resizeRgba(iconData, iconW, iconH, drawSize, drawSize)
-  const ox = Math.floor((slotSize - drawSize) / 2)
-  const oy = Math.floor((slotSize - drawSize) / 2)
+  const ox = Math.floor((slotSize - drawSize) / 2) + shift
+  const oy = Math.floor((slotSize - drawSize) / 2) - shift
 
   for (let y = 0; y < drawSize; y++) {
     for (let x = 0; x < drawSize; x++) {
@@ -393,6 +394,18 @@ describe('本地离线识图引擎 v2（暗边框切格 + 背景剥离 + 63 种�
 
     expect(top1, `漏认清单: ${misses.join(', ')}`).toBeGreaterThanOrEqual(60)
     expect(top3).toBeGreaterThanOrEqual(62)
+  })
+
+  it('缩放、对角偏移和顶部数量遮挡同时出现时仍能通过严格门控', () => {
+    const misses: string[] = []
+    const box = { x0: 0.3, y0: 0, x1: 0.7, y1: 0.32 }
+    for (const ing of INGREDIENTS) {
+      const icon = rawIcons.get(ing.id)!
+      const slot = renderDstSlot(icon.data, icon.width, icon.height, 48, 0.85, 0.79, 2)
+      const result = matchSlotPixels(slot, 48, templates, [box])
+      if (result.best?.id !== ing.id || !result.passesStrictGate) misses.push(ing.id)
+    }
+    expect(misses, misses.join(', ')).toHaveLength(0)
   })
 
   it('支持透明单图直接识别、不把空槽误判为食材，并在黄/红不新鲜底色下仍保持高识别率', () => {

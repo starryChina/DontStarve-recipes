@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>离线识图回归测试</title>
+<base href="/">
+<pre id="report">正在测试…</pre>
+<script type="module">
+  import { recognizeSingleSlotLocally } from '/src/engine/imageRecognizer.ts'
+  import { INGREDIENTS } from '/src/data/ingredients.ts'
+
+  // 依赖浏览器实际的字体栅格化和 Canvas 合成。启动 Vite 后打开 /scripts/ocr-check.html。
+  const scenarios = [
+    [48, 'bold 15px Arial', false, 0.86, 0],
+    [64, 'bold 22px Georgia', true, 0.78, 2],
+    [44, 'bold 14px Verdana', true, 0.9, -2],
+    [72, 'bold 24px Arial', false, 0.96, 2],
+    [48, '', false, 0.86, 0],
+  ]
+  const slot = { x: 0, y: 0, w: 1, h: 1, row: 0, col: 0 }
+  const report = document.querySelector('#report')
+  const jpeg = new URL(location.href).searchParams.has('jpeg')
+  const failures = []
+  let total = 0
+  try {
+    for (const [size, font, top, scale, shift] of scenarios) {
+      for (const [i, ing] of INGREDIENTS.entries()) {
+        const img = new Image()
+        await new Promise((resolve, reject) => {
+          img.onload = resolve
+          img.onerror = reject
+          img.src = ing.icon
+        })
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        const ctx = canvas.getContext('2d')
+        ctx.fillStyle = '#56863e'
+        ctx.fillRect(0, 0, size, size)
+        const pad = size * (1 - scale) / 2
+        ctx.drawImage(img, pad + shift, pad - shift, size * scale, size * scale)
+        const count = font ? (i < 40 ? i + 1 : 100 + i) : 1
+        if (font) {
+          ctx.font = font
+          ctx.fillStyle = '#fff'
+          ctx.lineJoin = 'round'
+          ctx.lineWidth = 3
+          ctx.textAlign = top ? 'center' : 'right'
+          ctx.textBaseline = top ? 'top' : 'bottom'
+          const args = [String(count), top ? size / 2 : size - 2, top ? 1 : size - 1]
+          ctx.strokeText(...args)
+          ctx.fillText(...args)
+        }
+        const src = jpeg ? canvas.toDataURL('image/jpeg', 0.82) : canvas.toDataURL()
+        const result = await recognizeSingleSlotLocally(src, slot, 1)
+        total++
+        if (result.count !== count || result.ignored || result.id !== ing.id) {
+          failures.push({ font, expected: [ing.id, count], actual: [result.id, result.count], ignored: result.ignored })
+        }
+      }
+    }
+    report.textContent = `RESULT ${total - failures.length}/${total}\n` + JSON.stringify(failures, null, 2)
+  } catch (error) {
+    report.textContent = 'ERROR ' + error
+  }
+</script>
+</html>

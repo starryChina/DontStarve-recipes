@@ -1,12 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { INGREDIENTS } from '../data/ingredients'
 import { NON_COOKABLE_ITEMS } from '../data/nonCookables'
 import { RECIPES } from '../data/recipes'
 import {
   buildTemplateFeatureFromRgba,
+  DEFAULT_VISION_CONFIG,
+  recognizeImageWithVisionApi,
   computeSlotRects,
   matchSlotPixels,
   TEMPLATE_SIZE,
@@ -525,5 +527,37 @@ describe('本地离线识图引擎 v2（暗边框切格 + 背景剥离 + 63 种�
       leakedUnseen.length,
       `未收录盲测误报清单: ${leakedUnseen.join(', ')}`,
     ).toBeLessThanOrEqual(2)
+  })
+})
+
+
+describe('AI 识图开关', () => {
+  it('关闭 AI 后即使保留密钥也不得请求接口', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      await expect(recognizeImageWithVisionApi('data:image/png;base64,', {
+        ...DEFAULT_VISION_CONFIG,
+        apiKey: 'fake-test-key',
+      })).rejects.toThrow('AI 视觉识图未启用')
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('已取消的 AI 识图不会开始请求', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      await expect(recognizeImageWithVisionApi('data:image/png;base64,', {
+        ...DEFAULT_VISION_CONFIG,
+        enabled: true,
+        apiKey: 'fake-test-key',
+      }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
   })
 })

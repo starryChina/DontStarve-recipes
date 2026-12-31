@@ -1959,17 +1959,24 @@ async function compressImageToDataUrl(imageSrc: string): Promise<string> {
 export async function recognizeImageWithVisionApi(
   imageSrc: string,
   config: VisionApiConfig,
+  signal?: AbortSignal,
 ): Promise<RecognizedIngredientItem[]> {
+  if (!config.enabled) {
+    throw new Error('AI 视觉识图未启用。')
+  }
+  signal?.throwIfAborted()
   if (!config.apiKey.trim()) {
     throw new Error('未填写视觉模型 API Key。请先在右上角「识图设置」中配置密钥，或切回「本地离线识图」。')
   }
 
   const dataUrl = await compressImageToDataUrl(imageSrc)
+  signal?.throwIfAborted()
   const catalogList = INGREDIENTS.map((i) => `${i.id}:${i.nameZh}`).join(', ')
 
   const endpoint = `${config.baseUrl.replace(/\/+$/, '')}/chat/completions`
 
   const res = await fetch(endpoint, {
+    signal,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

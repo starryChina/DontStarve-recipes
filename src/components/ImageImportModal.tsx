@@ -97,7 +97,8 @@ export function ImageImportModal({
   onConfirmImport,
 }: ImageImportModalProps) {
   const canUseAi = Boolean(visionConfig.enabled && visionConfig.apiKey.trim())
-  const [engine, setEngine] = useState<'local' | 'ai'>(canUseAi ? 'ai' : 'local')
+  const [selectedEngine, setEngine] = useState<'local' | 'ai'>(canUseAi ? 'ai' : 'local')
+  const engine = canUseAi ? selectedEngine : 'local'
   const [gridSpec, setGridSpec] = useState<GridSpec>(DEFAULT_GRID_SPEC)
   const [detectedGrid, setDetectedGrid] = useState<{ cols: number; rows: number }>({
     cols: 3,
@@ -121,6 +122,7 @@ export function ImageImportModal({
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
+  const recognitionAbortRef = useRef<AbortController | null>(null)
   const overlayRef = useRef<HTMLDivElement | null>(null)
   const dragRef = useRef<DragState | null>(null)
   const [draggingSlotId, setDraggingSlotId] = useState<string | null>(null)
@@ -137,11 +139,15 @@ export function ImageImportModal({
 
   const runRecognition = useCallback(async () => {
     if (!imageUrl) return
+    recognitionAbortRef.current?.abort()
+    const controller = new AbortController()
+    recognitionAbortRef.current = controller
     setLoading(true)
     setErrorMsg(null)
     try {
       if (engine === 'ai') {
-        const res = await recognizeImageWithVisionApi(imageUrl, visionConfig)
+        const res = await recognizeImageWithVisionApi(imageUrl, visionConfig, controller.signal)
+        if (controller.signal.aborted) return
         setAiItems(res)
         if (res.length === 0) {
           setErrorMsg(
@@ -150,6 +156,7 @@ export function ImageImportModal({
         }
       } else {
         const res = await recognizeImageLocally(imageUrl, gridSpec)
+        if (controller.signal.aborted) return
         setDetectedGrid(res.detectedGrid)
         setSlots(res.slots)
         const rectMap: Record<string, SlotRect> = {}
@@ -167,19 +174,21 @@ export function ImageImportModal({
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return
       setErrorMsg(
         err instanceof Error
           ? err.message
           : '识图过程发生异常，请重试或手动补录食材。',
       )
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) setLoading(false)
     }
   }, [imageUrl, engine, gridSpec, visionConfig])
 
   useEffect(() => {
     if (!imageUrl) return
     void runRecognition()
+    return () => recognitionAbortRef.current?.abort()
   }, [imageUrl, runRecognition])
 
   const recheckSingleSlot = useCallback(

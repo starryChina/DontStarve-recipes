@@ -27,6 +27,7 @@ import { simulateCooking } from './engine/cookingEngine'
 import {
   loadVisionConfig,
   saveVisionConfig,
+  subscribeVisionConfig,
 } from './engine/imageRecognizer'
 import {
   analyzePantry,
@@ -159,6 +160,13 @@ export default function App() {
   )
   const [visionSettingsOpen, setVisionSettingsOpen] = useState(false)
   const [importImageUrl, setImportImageUrl] = useState<string | null>(null)
+  const [pauseAiForCurrentImage, setPauseAiForCurrentImage] = useState(false)
+
+  useEffect(() => subscribeVisionConfig((next) => {
+    setVisionConfig(next)
+    // 其他标签页修改配置不代表同意上传本页已经打开的截图。
+    setPauseAiForCurrentImage(true)
+  }), [])
 
   // 轻量反馈与撤销条
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -240,6 +248,8 @@ export default function App() {
 
   const openImageFileForRecognition = useCallback((file: File) => {
     const objectUrl = URL.createObjectURL(file)
+    setVisionConfig(loadVisionConfig())
+    setPauseAiForCurrentImage(false)
     setImportImageUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return objectUrl
@@ -1362,6 +1372,11 @@ export default function App() {
       <ImageImportModal
         imageUrl={importImageUrl}
         visionConfig={visionConfig}
+        pauseAi={pauseAiForCurrentImage}
+        onResumeAi={() => {
+          setVisionConfig(loadVisionConfig())
+          setPauseAiForCurrentImage(false)
+        }}
         onClose={closeImageImport}
         onOpenVisionSettings={() => setVisionSettingsOpen(true)}
         onConfirmImport={handleConfirmImageImport}
@@ -1374,6 +1389,7 @@ export default function App() {
         onClose={() => setVisionSettingsOpen(false)}
         onSave={(next) => {
           setVisionConfig(next)
+          setPauseAiForCurrentImage(false)
           saveVisionConfig(next)
           showToast(
             next.enabled

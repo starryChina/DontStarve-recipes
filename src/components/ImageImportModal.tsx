@@ -36,6 +36,8 @@ import { GameIcon } from './GameIcon'
 interface ImageImportModalProps {
   imageUrl: string | null
   visionConfig: VisionApiConfig
+  pauseAi: boolean
+  onResumeAi: () => void
   onClose: () => void
   onOpenVisionSettings: () => void
   onConfirmImport: (items: PantryMap, mode: 'append' | 'replace') => void
@@ -92,13 +94,15 @@ function isRectModified(a: SlotRect, b?: SlotRect): boolean {
 export function ImageImportModal({
   imageUrl,
   visionConfig,
+  pauseAi,
+  onResumeAi,
   onClose,
   onOpenVisionSettings,
   onConfirmImport,
 }: ImageImportModalProps) {
   const canUseAi = Boolean(visionConfig.enabled && visionConfig.apiKey.trim())
-  const [selectedEngine, setEngine] = useState<'local' | 'ai'>(canUseAi ? 'ai' : 'local')
-  const engine = canUseAi ? selectedEngine : 'local'
+  const [selectedEngine, setEngine] = useState<'local' | 'ai'>('ai')
+  const engine = canUseAi && !pauseAi ? selectedEngine : 'local'
   const [gridSpec, setGridSpec] = useState<GridSpec>(DEFAULT_GRID_SPEC)
   const [detectedGrid, setDetectedGrid] = useState<{ cols: number; rows: number }>({
     cols: 3,
@@ -548,8 +552,9 @@ export function ImageImportModal({
                 onClick={() => {
                   if (!canUseAi) {
                     onOpenVisionSettings()
-                  } else {
+                  } else if (engine !== 'ai') {
                     setEngine('ai')
+                    onResumeAi()
                   }
                 }}
                 className="inline-flex items-center gap-1 rounded-[5px] px-2.5 py-1 transition-colors cursor-pointer"

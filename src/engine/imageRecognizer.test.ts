@@ -9,6 +9,8 @@ import {
   buildTemplateFeatureFromRgba,
   DEFAULT_VISION_CONFIG,
   recognizeImageWithVisionApi,
+  subscribeVisionConfig,
+  VISION_CONFIG_STORAGE_KEY,
   computeSlotRects,
   matchSlotPixels,
   TEMPLATE_SIZE,
@@ -558,6 +560,42 @@ describe('AI 识图开关', () => {
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
       fetchSpy.mockRestore()
+    }
+  })
+})
+
+
+describe('跨标签页 AI 配置同步', () => {
+  it('仅响应视觉配置变更或本地存储被清空，并可解除监听', () => {
+    const events = new EventTarget()
+    const config = { ...DEFAULT_VISION_CONFIG, enabled: true, apiKey: 'fake-test-key' }
+    const storage = { getItem: vi.fn((): string | null => JSON.stringify(config)) }
+    const onChange = vi.fn()
+    vi.stubGlobal('window', events)
+    vi.stubGlobal('localStorage', storage)
+    const unsubscribe = subscribeVisionConfig(onChange)
+    const change = (key: string | null, storageArea: unknown = storage) =>
+      events.dispatchEvent(Object.assign(new Event('storage'), { key, storageArea }))
+    try {
+      change('dst-cookbook-pantry-v1')
+      change('dst-cookbook-favorites-v1')
+      change(VISION_CONFIG_STORAGE_KEY, {})
+      expect(onChange).not.toHaveBeenCalled()
+
+      config.enabled = false
+      change(VISION_CONFIG_STORAGE_KEY)
+      expect(onChange).toHaveBeenLastCalledWith({ ...config })
+
+      storage.getItem.mockReturnValueOnce(null)
+      change(null)
+      expect(onChange).toHaveBeenLastCalledWith(DEFAULT_VISION_CONFIG)
+      expect(onChange).toHaveBeenCalledTimes(2)
+      unsubscribe()
+      change(VISION_CONFIG_STORAGE_KEY)
+      expect(onChange).toHaveBeenCalledTimes(2)
+    } finally {
+      unsubscribe()
+      vi.unstubAllGlobals()
     }
   })
 })

@@ -82,6 +82,18 @@ export function loadVisionConfig(): VisionApiConfig {
   }
 }
 
+// localStorage 的变更事件只在同源的其他标签页触发。
+export function subscribeVisionConfig(onChange: (config: VisionApiConfig) => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea === localStorage &&
+        (event.key === VISION_CONFIG_STORAGE_KEY || event.key === null)) {
+      onChange(loadVisionConfig())
+    }
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
 export function saveVisionConfig(config: VisionApiConfig): void {
   try {
     localStorage.setItem(VISION_CONFIG_STORAGE_KEY, JSON.stringify(config))
